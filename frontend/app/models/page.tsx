@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -19,34 +19,31 @@ type ModelData = {
   latest_versions?: ModelVersion[];
 };
 
-export default function ModelsPage() {
-  const [models, setModels] = useState<ModelData[]>([]);
-  const [loading, setLoading] = useState(true);
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
-  useEffect(() => {
-    fetch("http://localhost:8000/api/models")
-      .then((res) => res.json())
-      .then((data) => {
-        setModels(data.models || []);
-        setLoading(false);
-      })
-      .catch((err) => {
-        console.error("Error fetching models", err);
-        setLoading(false);
-      });
-  }, []);
+export default function ModelsPage() {
+  const { data: models = [], isLoading: loading, refetch, error } = useQuery<ModelData[], Error>({
+    queryKey: ["models"],
+    queryFn: async () => {
+      const res = await fetch(`${API_BASE}/api/models`);
+      if (!res.ok) throw new Error("Failed to fetch models");
+      const data = await res.json();
+      return data.models || [];
+    },
+  });
 
   const promote = async (modelName: string, version: string) => {
-    await fetch(`http://localhost:8000/api/models/${modelName}/versions/${version}/promote`, { method: "POST" });
-    window.location.reload();
+    await fetch(`${API_BASE}/api/models/${modelName}/versions/${version}/promote`, { method: "POST" });
+    refetch();
   };
 
   const rollback = async (modelName: string, version: string) => {
-    await fetch(`http://localhost:8000/api/models/${modelName}/versions/${version}/rollback`, { method: "POST" });
-    window.location.reload();
+    await fetch(`${API_BASE}/api/models/${modelName}/versions/${version}/rollback`, { method: "POST" });
+    refetch();
   };
 
   if (loading) return <div className="p-8">Loading Model Registry...</div>;
+  if (error) return <div className="p-8 text-red-500">Failed to load models.</div>;
 
   return (
     <div className="p-8 space-y-6">

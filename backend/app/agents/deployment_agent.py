@@ -5,6 +5,7 @@ import os
 from typing import Any
 
 import mlflow
+import requests
 from mlflow.client import MlflowClient
 
 from app.agents.exceptions import AgentExecutionError
@@ -73,6 +74,14 @@ class DeploymentAgent:
 
             return {"deployment_status": status}
 
+        except (
+            requests.exceptions.RequestException,
+            mlflow.exceptions.MlflowException,
+        ) as e:
+            logger.warning(
+                f"[DeploymentAgent] MLflow connection failed. Returning manual review status. Error: {e}"
+            )
+            return {"deployment_status": "MLflow unreachable - Manual Review Required."}
         except Exception as e:
             logger.exception("[DeploymentAgent] Failed deployment evaluation.")
             raise AgentExecutionError(
