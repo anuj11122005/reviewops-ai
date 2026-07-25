@@ -9,6 +9,12 @@ from app.model_gateway.providers.huggingface import HuggingFaceProvider
 
 logger = logging.getLogger(__name__)
 
+DEFAULT_TEXT_MODELS = [
+    "together/Qwen/Qwen2.5-7B-Instruct",
+    "novita/meta-llama/Meta-Llama-3.1-8B-Instruct",
+    "together/meta-llama/Llama-3.3-70B-Instruct-Turbo",
+    "fireworks-ai/meta-llama/Meta-Llama-3.1-8B-Instruct",
+]
 
 class ModelGatewayError(Exception):
     """Raised when the gateway cannot fulfill a request."""
@@ -65,8 +71,13 @@ class ModelGateway:
         if not prompt:
             return None
 
-        models = ["Qwen/Qwen2.5-7B-Instruct", "mistralai/Mistral-7B-Instruct-v0.3"]
+        models = DEFAULT_TEXT_MODELS.copy()
         if model and model != "HuggingFaceH4/zephyr-7b-beta":
+            # If the caller provides a model, we try it first. We assume it's a provider/model string.
+            # If it lacks a provider, default to 'together/' to preserve backwards compat.
+            if "/" not in model or model.count("/") < 2:
+                # Basic heuristic: HF models have 1 slash (repo/model). Provider string adds a 2nd slash.
+                model = f"together/{model}"
             models = [model] + models
 
         for m in models:
@@ -78,7 +89,9 @@ class ModelGateway:
 
             logger.info(f"Generating text from HF model {m}")
             try:
-                text = await self.hf_provider.generate_text(prompt, m)
+                # Parse the provider and model string
+                provider, model_name = m.split("/", 1)
+                text = await self.hf_provider.generate_text(prompt, model=model_name, provider=provider)
                 await self.cache.set(cache_key, text)
                 return text
             except Exception as e:
