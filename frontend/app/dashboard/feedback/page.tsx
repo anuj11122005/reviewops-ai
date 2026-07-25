@@ -9,6 +9,16 @@ type FeedbackStats = {
   acceptance_rate: number;
 };
 
+type FeedbackItem = {
+  id: number;
+  pull_request_id: number;
+  category: string;
+  target_identifier?: string;
+  accepted: boolean;
+  comment?: string;
+  created_at: string;
+};
+
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
 export default function FeedbackPage() {
@@ -20,11 +30,21 @@ export default function FeedbackPage() {
       return res.json();
     },
     initialData: {
-      total: 42,
-      accepted: 31,
-      rejected: 11,
-      acceptance_rate: 0.738,
+      total: 0,
+      accepted: 0,
+      rejected: 0,
+      acceptance_rate: 0,
     }
+  });
+
+  const { data: history } = useQuery<FeedbackItem[], Error>({
+    queryKey: ["feedbackHistory"],
+    queryFn: async () => {
+      const res = await fetch(`${API_BASE}/api/feedback`);
+      if (!res.ok) throw new Error("Failed to fetch feedback history");
+      return res.json();
+    },
+    initialData: []
   });
 
   return (
@@ -64,24 +84,24 @@ export default function FeedbackPage() {
             </tr>
           </thead>
           <tbody>
-            <tr className="border-b">
-              <td className="px-6 py-4 font-medium text-gray-900">#142</td>
-              <td className="px-6 py-4">Security: SQL Injection</td>
-              <td className="px-6 py-4 text-green-600 font-medium">Accepted</td>
-              <td className="px-6 py-4">&quot;Good catch on the unparameterized query.&quot;</td>
-            </tr>
-            <tr className="border-b">
-              <td className="px-6 py-4 font-medium text-gray-900">#140</td>
-              <td className="px-6 py-4">Bug Prediction</td>
-              <td className="px-6 py-4 text-red-600 font-medium">Rejected</td>
-              <td className="px-6 py-4">&quot;False positive, this code path is unreachable.&quot;</td>
-            </tr>
-            <tr>
-              <td className="px-6 py-4 font-medium text-gray-900">#139</td>
-              <td className="px-6 py-4">Security: Hardcoded Secret</td>
-              <td className="px-6 py-4 text-green-600 font-medium">Accepted</td>
-              <td className="px-6 py-4">&quot;Forgot to remove the test token.&quot;</td>
-            </tr>
+            {history.length === 0 ? (
+              <tr>
+                <td colSpan={4} className="px-6 py-8 text-center text-gray-500">
+                  No feedback recorded yet.
+                </td>
+              </tr>
+            ) : (
+              history.map((item) => (
+                <tr key={item.id} className="border-b">
+                  <td className="px-6 py-4 font-medium text-gray-900">#{item.pull_request_id}</td>
+                  <td className="px-6 py-4">{item.category}{item.target_identifier ? `: ${item.target_identifier}` : ""}</td>
+                  <td className={`px-6 py-4 font-medium ${item.accepted ? 'text-green-600' : 'text-red-600'}`}>
+                    {item.accepted ? 'Accepted' : 'Rejected'}
+                  </td>
+                  <td className="px-6 py-4">{item.comment ? `"${item.comment}"` : "-"}</td>
+                </tr>
+              ))
+            )}
           </tbody>
         </table>
       </div>
