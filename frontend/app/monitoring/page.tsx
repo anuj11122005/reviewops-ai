@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Activity, Zap, ShieldAlert, Cpu } from "lucide-react";
@@ -25,17 +25,20 @@ type MetricsData = {
   agent_latency_ms?: Record<string, number>;
 };
 
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+
 export default function MonitoringPage() {
-  const [metrics, setMetrics] = useState<MetricsData | null>(null);
+  const { data: metrics, isLoading, error } = useQuery<MetricsData, Error>({
+    queryKey: ["monitoringMetrics"],
+    queryFn: async () => {
+      const res = await fetch(`${API_BASE}/api/monitoring/metrics`);
+      if (!res.ok) throw new Error("Failed to fetch monitoring metrics");
+      return res.json();
+    },
+  });
 
-  useEffect(() => {
-    fetch("http://localhost:8000/api/monitoring/metrics")
-      .then((res) => res.json())
-      .then((data) => setMetrics(data))
-      .catch((err) => console.error(err));
-  }, []);
-
-  if (!metrics) return <div className="p-8">Loading System Metrics...</div>;
+  if (isLoading || !metrics) return <div className="p-8">Loading System Metrics...</div>;
+  if (error) return <div className="p-8 text-red-500">Failed to load monitoring metrics.</div>;
 
   return (
     <motion.div 

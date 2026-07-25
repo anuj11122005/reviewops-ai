@@ -2,10 +2,12 @@
 
 import hashlib
 import logging
+import httpx
 from typing import Any
 
 from qdrant_client import AsyncQdrantClient
 from qdrant_client.http.models import Distance, PointStruct, VectorParams
+from qdrant_client.http.exceptions import ResponseHandlingException, UnexpectedResponse
 
 from app.agents.exceptions import AgentExecutionError
 from app.model_gateway.gateway import ModelGateway
@@ -30,8 +32,9 @@ class EmbeddingAgent:
                     collection_name=self.collection_name,
                     vectors_config=VectorParams(size=384, distance=Distance.COSINE),
                 )
-        except Exception:
-            logger.exception("Failed to create Qdrant collection")
+        except (httpx.RequestError, ResponseHandlingException, UnexpectedResponse) as e:
+            logger.warning(f"Failed to create Qdrant collection due to connectivity issue: {e}")
+            raise  # Let execute handle the fallback
 
     async def execute(self, state: dict[str, Any]) -> dict[str, Any]:
         """Generate and store embeddings for PR files.
@@ -80,6 +83,11 @@ class EmbeddingAgent:
             logger.info(f"[EmbeddingAgent] Finished execution for PR {pull_number}.")
             return {}
 
+        except (httpx.RequestError, httpx.HTTPStatusError, ResponseHandlingException, UnexpectedResponse) as e:
+            logger.warning(
+                f"[EmbeddingAgent] Qdrant connection failed for PR {pull_number}. Skipping embeddings. Error: {e}"
+            )
+            return {}
         except Exception as e:
             logger.exception(f"[EmbeddingAgent] Failed execution for PR {pull_number}")
             raise AgentExecutionError(

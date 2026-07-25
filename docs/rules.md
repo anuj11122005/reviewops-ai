@@ -106,3 +106,6 @@ Merges are blocked if any gate fails.
 
 ## Agent Limitations
 - **BugPredictionAgent**: The current heuristic relies purely on LOC, cyclomatic complexity, and comment density, which is blind to actual security flaws or code content. Consider feeding the static analysis findings count (e.g. Bandit/Pylint findings) as an input feature to the bug probability heuristic so files with real findings score higher.
+
+## Graceful Degradation Exception
+While the standard rule for agents is to raise `AgentExecutionError` on failure, **EmbeddingAgent** and **DeploymentAgent** are explicit exceptions. Since Qdrant and MLflow may be unreliable or missing in certain environments, these agents are designed to catch specific connection/network exceptions and degrade gracefully (e.g. by returning an empty state or a manual review fallback status) rather than crashing the entire LangGraph pipeline. Any exception that is *not* a genuine connectivity failure (e.g. parsing errors, logic bugs) MUST still raise an `AgentExecutionError`.

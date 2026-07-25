@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 
 interface PullRequest {
@@ -86,42 +86,29 @@ export default function PullRequestDetailPage() {
   const params = useParams();
   const prId = params.id as string;
 
-  const [pr, setPr] = useState<PullRequest | null>(null);
-  const [review, setReview] = useState<ReviewResult | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { data: pr, isLoading: prLoading, error: prError } = useQuery<PullRequest, Error>({
+    queryKey: ["pullRequest", prId],
+    queryFn: async () => {
+      const res = await fetch(`${API_BASE}/api/pull-requests/${prId}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status} fetching PR`);
+      return res.json();
+    },
+    enabled: !!prId,
+  });
 
-  useEffect(() => {
-    if (!prId) return;
+  const { data: review, isLoading: reviewLoading } = useQuery<ReviewResult | null, Error>({
+    queryKey: ["pullRequestReview", prId],
+    queryFn: async () => {
+      const res = await fetch(`${API_BASE}/api/pull-requests/${prId}/review`);
+      if (res.status === 404) return null;
+      if (!res.ok) throw new Error(`HTTP ${res.status} fetching review`);
+      return res.json();
+    },
+    enabled: !!prId,
+    refetchInterval: (query) => query.state.data?.status === 'completed' ? false : 5000,
+  });
 
-    const fetchData = async () => {
-      try {
-        setLoading(true);
-        // Fetch PR details
-        const prRes = await fetch(`${API_BASE}/api/pull-requests/${prId}`);
-        if (!prRes.ok) throw new Error(`HTTP ${prRes.status} fetching PR`);
-        const prData = await prRes.json();
-        setPr(prData);
-
-        // Fetch Review details (might 404 if not done yet)
-        const revRes = await fetch(`${API_BASE}/api/pull-requests/${prId}/review`);
-        if (revRes.ok) {
-            const revData = await revRes.json();
-            setReview(revData);
-        } else if (revRes.status !== 404) {
-            console.error(`HTTP ${revRes.status} fetching review`);
-        }
-      } catch (err: unknown) {
-        setError(err instanceof Error ? err.message : "Unknown error");
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchData();
-  }, [prId]);
-
-  if (loading) {
+  if (prLoading) {
     return (
         <div>
             <div className="h-8 bg-surface-elevated rounded w-64 mb-4 animate-pulse"></div>
@@ -130,11 +117,11 @@ export default function PullRequestDetailPage() {
     );
   }
 
-  if (error || !pr) {
+  if (prError || !pr) {
     return (
       <div className="bg-surface rounded-xl border border-danger/30 p-6">
         <p className="text-danger text-sm font-medium">Failed to load pull request {prId}</p>
-        <p className="text-text-muted text-xs mt-1">{error}</p>
+        <p className="text-text-muted text-xs mt-1">{prError?.message || "Unknown error"}</p>
       </div>
     );
   }

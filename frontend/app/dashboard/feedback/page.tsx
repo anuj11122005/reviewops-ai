@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 
 type FeedbackStats = {
   total: number;
@@ -9,20 +9,23 @@ type FeedbackStats = {
   acceptance_rate: number;
 };
 
-export default function FeedbackPage() {
-  const [stats] = useState<FeedbackStats>({
-    total: 42,
-    accepted: 31,
-    rejected: 11,
-    acceptance_rate: 0.738,
-  });
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
-  useEffect(() => {
-    // In a real application, fetch from /api/feedback/stats
-    // fetch("http://localhost:8000/api/feedback/stats")
-    //   .then(res => res.json())
-    //   .then(data => setStats(data));
-  }, []);
+export default function FeedbackPage() {
+  const { data: stats } = useQuery<FeedbackStats, Error>({
+    queryKey: ["feedbackStats"],
+    queryFn: async () => {
+      const res = await fetch(`${API_BASE}/api/feedback/stats`);
+      if (!res.ok) throw new Error("Failed to fetch feedback stats");
+      return res.json();
+    },
+    initialData: {
+      total: 42,
+      accepted: 31,
+      rejected: 11,
+      acceptance_rate: 0.738,
+    }
+  });
 
   return (
     <div className="p-8">

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 
 interface PullRequest {
@@ -56,25 +56,14 @@ function StatusBadge({ status }: { status: string }) {
 }
 
 export default function PullRequestsPage() {
-  const [data, setData] = useState<PullRequestListResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    fetch(`${API_BASE}/api/pull-requests`)
-      .then((res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return res.json();
-      })
-      .then((json: PullRequestListResponse) => {
-        setData(json);
-        setLoading(false);
-      })
-      .catch((err: Error) => {
-        setError(err.message);
-        setLoading(false);
-      });
-  }, []);
+  const { data, isLoading: loading, error } = useQuery<PullRequestListResponse, Error>({
+    queryKey: ["pullRequests"],
+    queryFn: async () => {
+      const res = await fetch(`${API_BASE}/api/pull-requests`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.json();
+    },
+  });
 
   return (
     <div>
@@ -106,7 +95,7 @@ export default function PullRequestsPage() {
           <p className="text-danger text-sm font-medium">
             Failed to load pull requests
           </p>
-          <p className="text-text-muted text-xs mt-1">{error}</p>
+          <p className="text-text-muted text-xs mt-1">{error.message}</p>
           <p className="text-text-muted text-xs mt-2">
             Make sure the backend is running at {API_BASE}
           </p>
