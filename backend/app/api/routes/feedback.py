@@ -14,12 +14,12 @@ router = APIRouter(prefix="/feedback", tags=["feedback"])
 
 @router.get("/", response_model=list[FeedbackResponse])
 def get_feedback_list(
-    skip: int = 0,
-    limit: int = 50,
-    db: Session = Depends(get_db)
+    skip: int = 0, limit: int = 50, db: Session = Depends(get_db)
 ) -> Any:
     """Get list of feedback entries."""
-    return db.query(Feedback).order_by(Feedback.id.desc()).offset(skip).limit(limit).all()
+    return (
+        db.query(Feedback).order_by(Feedback.id.desc()).offset(skip).limit(limit).all()
+    )
 
 
 @router.post("/", response_model=FeedbackResponse)

@@ -3,7 +3,6 @@
 import asyncio
 import json
 import logging
-import tempfile
 import sys
 from pathlib import Path
 from typing import Any
@@ -26,7 +25,7 @@ class ESLintRunner(StaticAnalysisRunner):
 
         try:
             issues = []
-            
+
             async def run_eslint_on_file(f: dict[str, Any]) -> None:
                 npx_cmd = "npx.cmd" if sys.platform == "win32" else "npx"
                 cmd = [
@@ -39,14 +38,14 @@ class ESLintRunner(StaticAnalysisRunner):
                     "--format",
                     "json",
                 ]
-                
+
                 # ESLint must be run from the frontend directory to find package.json and .eslintrc
                 cwd = Path.cwd()
                 if cwd.name != "frontend" and (cwd / "frontend").exists():
                     cwd = cwd / "frontend"
                 elif cwd.name == "backend" and (cwd.parent / "frontend").exists():
                     cwd = cwd.parent / "frontend"
-                    
+
                 process = await asyncio.create_subprocess_exec(
                     *cmd,
                     cwd=str(cwd),
@@ -54,9 +53,11 @@ class ESLintRunner(StaticAnalysisRunner):
                     stdout=asyncio.subprocess.PIPE,
                     stderr=asyncio.subprocess.PIPE,
                 )
-                
-                stdout, stderr = await process.communicate(input=f["content"].encode("utf-8"))
-                
+
+                stdout, stderr = await process.communicate(
+                    input=f["content"].encode("utf-8")
+                )
+
                 if stdout.strip():
                     try:
                         results = json.loads(stdout.decode())

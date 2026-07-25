@@ -59,17 +59,19 @@ class BanditRunner(StaticAnalysisRunner):
                     results = json.loads(stdout.decode())
                     raw_issues = results.get("results", [])
                     issues = []
-                    
+
                     # Clean up file paths and filter false positives
                     for issue in raw_issues:
                         filename = str(
                             Path(issue["filename"]).relative_to(temp_path)
                         ).replace("\\", "/")
-                        
+
                         # Expected false positive: B101 (use of assert) in tests/ directory
-                        if issue.get("test_id") == "B101" and filename.startswith("tests/"):
+                        if issue.get("test_id") == "B101" and filename.startswith(
+                            "tests/"
+                        ):
                             continue
-                            
+
                         issue["filename"] = filename
                         issues.append(issue)
 

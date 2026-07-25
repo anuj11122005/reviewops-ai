@@ -3,7 +3,6 @@
 import asyncio
 import json
 import logging
-import tempfile
 import sys
 from pathlib import Path
 from typing import Any
@@ -24,7 +23,7 @@ class PylintRunner(StaticAnalysisRunner):
 
         try:
             issues = []
-            
+
             async def run_pylint_on_file(f: dict[str, Any]) -> None:
                 cmd = [
                     sys.executable,
@@ -40,29 +39,33 @@ class PylintRunner(StaticAnalysisRunner):
                 cwd = Path.cwd()
                 if cwd.name != "backend" and (cwd / "backend").exists():
                     cwd = cwd / "backend"
-                    
+
                 process = await asyncio.create_subprocess_exec(
                     *cmd,
                     stdin=asyncio.subprocess.PIPE,
                     stdout=asyncio.subprocess.PIPE,
                     stderr=asyncio.subprocess.PIPE,
-                    cwd=str(cwd)
+                    cwd=str(cwd),
                 )
-                
-                stdout, stderr = await process.communicate(input=f["content"].encode("utf-8"))
-                
+
+                stdout, stderr = await process.communicate(
+                    input=f["content"].encode("utf-8")
+                )
+
                 if stdout.strip():
                     try:
                         file_issues = json.loads(stdout.decode())
                         for issue in file_issues:
                             # Path is already exactly f["filename"] because of --from-stdin
-                            issue["path"] = issue.get("path", f["filename"]).replace("\\", "/")
+                            issue["path"] = issue.get("path", f["filename"]).replace(
+                                "\\", "/"
+                            )
                         issues.extend(file_issues)
                     except json.JSONDecodeError:
                         logger.warning(
                             f"[PylintRunner] Invalid JSON output from Pylint for {f['filename']}: {stdout.decode()}"
                         )
-            
+
             # Run concurrently for all python files
             await asyncio.gather(*(run_pylint_on_file(f) for f in python_files))
 
