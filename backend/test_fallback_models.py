@@ -6,12 +6,12 @@
 """
 
 import asyncio
+import io
 import os
 import sys
-import io
 
-sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace')
-sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding='utf-8', errors='replace')
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
+sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding="utf-8", errors="replace")
 
 # We need to add the backend to sys.path so we can import the gateway
 sys.path.insert(0, os.path.dirname(__file__))
@@ -22,7 +22,6 @@ logging.basicConfig(level=logging.INFO, format="%(name)s | %(message)s")
 
 from app.model_gateway import gateway as gw
 from app.model_gateway.gateway import ModelGateway
-
 
 TEST_PROMPT = "Summarize this code change in one sentence: added error handling around the database connection to prevent crashes on timeout."
 
@@ -43,8 +42,8 @@ async def main() -> None:
     gw.DEFAULT_TEXT_MODELS = [
         ("together", "fake-org/NonExistentModel-v999"),  # Will fail
         ("novita", "meta-llama/Llama-3.1-8B-Instruct"),  # Real fallback #1
-        ("together", "Qwen/Qwen2.5-7B-Instruct"),        # Real fallback #2
-        ("together", "meta-llama/Llama-3.3-70B-Instruct"),# Real fallback #3
+        ("together", "Qwen/Qwen2.5-7B-Instruct"),  # Real fallback #2
+        ("together", "meta-llama/Llama-3.3-70B-Instruct"),  # Real fallback #3
     ]
 
     gateway = ModelGateway(hf_token=token)
@@ -53,10 +52,10 @@ async def main() -> None:
     print()
     print("-" * 70)
     if result:
-        print(f"RESULT: Fallback chain SUCCEEDED")
+        print("RESULT: Fallback chain SUCCEEDED")
         print(f"Response: {repr(result)[:200]}")
     else:
-        print(f"RESULT: All models returned None (likely all providers quota-exhausted)")
+        print("RESULT: All models returned None (likely all providers quota-exhausted)")
     print("-" * 70)
 
     print()
@@ -77,7 +76,9 @@ async def main() -> None:
     print()
     print("-" * 70)
     if result2 is None:
-        print("RESULT: Correctly returned None when all models fail (graceful degradation)")
+        print(
+            "RESULT: Correctly returned None when all models fail (graceful degradation)"
+        )
     else:
         print(f"UNEXPECTED: Got a result: {result2}")
     print("-" * 70)
