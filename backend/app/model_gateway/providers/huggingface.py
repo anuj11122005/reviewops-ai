@@ -21,14 +21,27 @@ class HuggingFaceProviderError(Exception):
 
 
 class HuggingFaceProvider:
-    """Client for Hugging Face Inference API."""
+    """Client for Hugging Face Inference API.
+
+    Maintains separate AsyncInferenceClient instances per provider, since
+    each provider is a distinct backend (Together, Novita, etc.) with its
+    own model catalog and quota.
+    """
 
     def __init__(self, token: str | None = None) -> None:
+        self._token = token
         # Default client for embeddings (hf-inference provider handles feature-extraction)
         self.client = AsyncInferenceClient(token=token)
-        # Pinned provider for chat_completion — 'together' is the only free-tier
-        # provider that reliably serves instruct models via the Inference Providers API.
-        self.chat_client = AsyncInferenceClient(token=token, provider="together")
+        # Cache of provider -> AsyncInferenceClient so we don't re-create per call
+        self._chat_clients: dict[str, AsyncInferenceClient] = {}
+
+    def _get_chat_client(self, provider: str) -> AsyncInferenceClient:
+        """Get or create an AsyncInferenceClient pinned to the given provider."""
+        if provider not in self._chat_clients:
+            self._chat_clients[provider] = AsyncInferenceClient(
+                token=self._token, provider=provider  # type: ignore
+            )
+        return self._chat_clients[provider]
 
     @retry(
         stop=stop_after_attempt(3),
@@ -53,20 +66,25 @@ class HuggingFaceProvider:
             raise HuggingFaceProviderError(f"Failed to get embeddings: {e}") from e
 
     @retry(
-        stop=stop_after_attempt(3),
+        stop=stop_after_attempt(2),
         wait=wait_exponential(multiplier=1, min=2, max=10),
         retry=retry_if_exception_type(Exception),
         reraise=True,
     )
-    async def generate_text(self, prompt: str, model: str) -> str:
-        """Generate text from a Hugging Face model."""
+    async def generate_text(
+        self, prompt: str, model: str, provider: str = "together"
+    ) -> str:
+        """Generate text from a Hugging Face model via the specified provider."""
         try:
+            client = self._get_chat_client(provider)
             messages = [{"role": "user", "content": prompt}]
-            response = await self.chat_client.chat_completion(
+            response = await client.chat_completion(
                 messages=messages,
                 model=model,
                 max_tokens=512,
             )
             return str(response.choices[0].message.content).strip()
         except Exception as e:
-            raise HuggingFaceProviderError(f"Failed to generate text: {e}") from e
+            raise HuggingFaceProviderError(
+                f"Failed to generate text ({provider}/{model}): {e}"
+            ) from e
