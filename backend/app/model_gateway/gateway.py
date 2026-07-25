@@ -16,6 +16,19 @@ class ModelGatewayError(Exception):
     pass
 
 
+# Each entry is (provider, model). The gateway tries them in order.
+# If the primary (together/Qwen2.5) fails (quota, outage), we fall
+# through to the same model on novita, then to Llama-3.3-70B on
+# together (higher-quality but heavier on quota), then Llama-3.1-8B
+# on novita as a final safety net.
+DEFAULT_TEXT_MODELS: list[tuple[str, str]] = [
+    ("together", "Qwen/Qwen2.5-7B-Instruct"),
+    ("novita", "meta-llama/Llama-3.1-8B-Instruct"),
+    ("together", "meta-llama/Llama-3.3-70B-Instruct"),
+    ("fireworks-ai", "meta-llama/Llama-3.1-8B-Instruct"),
+]
+
+
 class ModelGateway:
     """Central choke point for all AI model calls."""
 
@@ -61,30 +74,37 @@ class ModelGateway:
         return None
 
     async def generate_text(self, prompt: str, model: str | None = None) -> str | None:
-        """Generate text, using cache and fallback logic."""
+        """Generate text, using cache and multi-provider fallback logic.
+
+        Tries each (provider, model) pair in DEFAULT_TEXT_MODELS in order.
+        If a caller passes a specific model, it is prepended (on the default
+        'together' provider) so it gets first priority.
+        """
         if not prompt:
             return None
 
-        models = ["Qwen/Qwen2.5-7B-Instruct", "mistralai/Mistral-7B-Instruct-v0.3"]
+        fallback_chain = list(DEFAULT_TEXT_MODELS)
         if model and model != "HuggingFaceH4/zephyr-7b-beta":
-            models = [model] + models
+            # Prepend caller-specified model on the default provider
+            fallback_chain = [("together", model)] + fallback_chain
 
-        for m in models:
-            cache_key = self._generate_cache_key("text_gen", f"{m}:{prompt}")
+        for provider, m in fallback_chain:
+            cache_key = self._generate_cache_key("text_gen", f"{provider}:{m}:{prompt}")
             cached = await self.cache.get(cache_key)
             if cached:
                 logger.debug("Generated text found in cache.")
                 return str(cached)
 
-            logger.info(f"Generating text from HF model {m}")
+            logger.info(f"Generating text from {provider}/{m}")
             try:
-                text = await self.hf_provider.generate_text(prompt, m)
+                text = await self.hf_provider.generate_text(prompt, m, provider)
                 await self.cache.set(cache_key, text)
                 return text
             except Exception as e:
                 logger.warning(
-                    f"Failed to generate text from {m}: {e}. Trying fallback..."
+                    f"Failed to generate text from {provider}/{m}: {e}. "
+                    f"Trying next fallback..."
                 )
 
-        logger.error("All text generation models failed.")
+        logger.error("All text generation models/providers failed.")
         return None

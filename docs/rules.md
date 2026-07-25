@@ -106,3 +106,8 @@ Merges are blocked if any gate fails.
 
 ## Agent Limitations
 - **BugPredictionAgent**: The current heuristic relies purely on LOC, cyclomatic complexity, and comment density, which is blind to actual security flaws or code content. Consider feeding the static analysis findings count (e.g. Bandit/Pylint findings) as an input feature to the bug probability heuristic so files with real findings score higher.
+- **No guaranteed free-tier fallback (LLM agents)**: The Model Gateway now uses a multi-provider fallback architecture (`together` -> `novita` -> `fireworks-ai`). However, **free-tier API quotas are strictly enforced across all these providers**. If the primary model fails due to a `402 Payment Required` error (quota exhausted), it is highly likely that the fallback providers will also reject requests if they share similar free-tier constraints or if the account credits are fully depleted. This means:
+  - When quotas are exhausted, **all three LLM-dependent agents (DocumentationAgent, TestGenerationAgent, SecurityAgent/ExplainabilityAgent) silently return `None`** with nothing to fall back to.
+  - The `generate_text` method in `ModelGateway` gracefully returns `None` when all models in the fallback chain fail. Downstream agents treat this as "Could not generate documentation" / "No test suggestions available" — the pipeline does not crash, but **the LLM sections of the PR comment are empty**.
+  - This was confirmed live on PR #15.
+  - **Resolution**: To guarantee LLM agent execution, the project requires an upgraded paid-tier account on at least one provider (e.g., Together AI or Novita) to ensure continuous availability without free-tier rate limits.
