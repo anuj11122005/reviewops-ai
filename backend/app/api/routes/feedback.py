@@ -28,6 +28,28 @@ def submit_feedback(
     db: Session = Depends(get_db),
 ) -> Any:
     """Submit user feedback for an AI suggestion."""
+    from fastapi import HTTPException
+
+    # Enforce uniqueness (first submission is final)
+    existing = (
+        db.query(Feedback)
+        .filter(
+            Feedback.pull_request_id == feedback_in.pull_request_id,
+            Feedback.category == feedback_in.category,
+            Feedback.target_identifier == feedback_in.target_identifier,
+        )
+        .first()
+    )
+
+    if existing:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "message": "Feedback already submitted for this item.",
+                "accepted": existing.accepted,
+            },
+        )
+
     feedback = Feedback(
         pull_request_id=feedback_in.pull_request_id,
         category=feedback_in.category,

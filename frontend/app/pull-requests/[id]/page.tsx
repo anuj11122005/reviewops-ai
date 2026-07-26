@@ -3,6 +3,7 @@
 import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
+import FeedbackButtons from "./FeedbackButtons";
 
 interface PullRequest {
   id: number;
@@ -96,7 +97,7 @@ export default function PullRequestDetailPage() {
     enabled: !!prId,
   });
 
-  const { data: review, isLoading: reviewLoading } = useQuery<ReviewResult | null, Error>({
+  const { data: review } = useQuery<ReviewResult | null, Error>({
     queryKey: ["pullRequestReview", prId],
     queryFn: async () => {
       const res = await fetch(`${API_BASE}/api/pull-requests/${prId}/review`);
@@ -212,20 +213,12 @@ export default function PullRequestDetailPage() {
                                                     </div>
                                                 </td>
                                                 <td className="p-3">
-                                                    <div className="flex gap-2">
-                                                        <button 
-                                                            className="text-xs bg-green-100 text-green-700 px-2 py-1 rounded hover:bg-green-200"
-                                                            onClick={() => alert(`Feedback sent: Accepted for ${file}`)}
-                                                        >
-                                                            Accept
-                                                        </button>
-                                                        <button 
-                                                            className="text-xs bg-red-100 text-red-700 px-2 py-1 rounded hover:bg-red-200"
-                                                            onClick={() => alert(`Feedback sent: Rejected for ${file}`)}
-                                                        >
-                                                            Reject
-                                                        </button>
-                                                    </div>
+                                                    <FeedbackButtons 
+                                                        pullRequestId={pr.id}
+                                                        category="Bug Prediction"
+                                                        targetIdentifier={file}
+                                                        apiBase={API_BASE}
+                                                    />
                                                 </td>
                                             </tr>
                                         ))}

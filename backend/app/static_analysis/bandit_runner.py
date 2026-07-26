@@ -21,7 +21,7 @@ class BanditRunner(StaticAnalysisRunner):
         if not python_files:
             return {"tool": "bandit", "status": "skipped", "issues": []}
 
-        try:
+        try:  # pylint: disable=broad-exception-caught
             with tempfile.TemporaryDirectory() as temp_dir:
                 temp_path = Path(temp_dir)
                 for f in python_files:

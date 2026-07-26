@@ -21,24 +21,30 @@ class PylintRunner(StaticAnalysisRunner):
         if not python_files:
             return {"tool": "pylint", "status": "skipped", "issues": []}
 
-        try:
+        try:  # pylint: disable=broad-exception-caught
             issues = []
 
             async def run_pylint_on_file(f: dict[str, Any]) -> None:
+                # Run pylint in the backend directory so it can resolve local modules (e.g. app.*)
+                cwd = Path.cwd()
+                if cwd.name != "backend" and (cwd / "backend").exists():
+                    cwd = cwd / "backend"
+
+                try:
+                    # Strip 'backend/' so Pylint sees 'app/static_analysis/...' and resolves packages correctly
+                    rel_filename = Path(f["filename"]).relative_to("backend").as_posix()
+                except ValueError:
+                    rel_filename = f["filename"]
+
                 cmd = [
                     sys.executable,
                     "-m",
                     "pylint",
                     "--from-stdin",
-                    f["filename"],
+                    rel_filename,
                     "--output-format=json",
                     "--exit-zero",
                 ]
-                # Run pylint in the backend directory so it can resolve local modules (e.g. app.*)
-                # Static analysis runners are executed from within the backend process context
-                cwd = Path.cwd()
-                if cwd.name != "backend" and (cwd / "backend").exists():
-                    cwd = cwd / "backend"
 
                 process = await asyncio.create_subprocess_exec(
                     *cmd,
@@ -48,7 +54,7 @@ class PylintRunner(StaticAnalysisRunner):
                     cwd=str(cwd),
                 )
 
-                stdout, stderr = await process.communicate(
+                stdout, _ = await process.communicate(
                     input=f["content"].encode("utf-8")
                 )
 
@@ -56,10 +62,8 @@ class PylintRunner(StaticAnalysisRunner):
                     try:
                         file_issues = json.loads(stdout.decode())
                         for issue in file_issues:
-                            # Path is already exactly f["filename"] because of --from-stdin
-                            issue["path"] = issue.get("path", f["filename"]).replace(
-                                "\\", "/"
-                            )
+                            # Restore original path so the orchestrator maps it correctly
+                            issue["path"] = f["filename"].replace("\\", "/")
                         issues.extend(file_issues)
                     except json.JSONDecodeError:
                         logger.warning(
