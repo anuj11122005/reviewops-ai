@@ -17,34 +17,39 @@ class ESLintRunner(StaticAnalysisRunner):
 
     async def run(self, files: list[dict[str, Any]]) -> dict[str, Any]:
         """Run eslint using stdin to correctly resolve configuration from the workspace."""
-        js_ts_files = [
-            f for f in files if f["filename"].endswith((".js", ".ts", ".jsx", ".tsx"))
-        ]
+        js_ts_files = [f for f in files if f["filename"].endswith((".js", ".jsx", ".ts", ".tsx"))]
         if not js_ts_files:
             return {"tool": "eslint", "status": "skipped", "issues": []}
 
-        try:
+        try:  # pylint: disable=broad-exception-caught
             issues = []
 
             async def run_eslint_on_file(f: dict[str, Any]) -> None:
                 npx_cmd = "npx.cmd" if sys.platform == "win32" else "npx"
+                
+                # ESLint must be run from the frontend directory to find package.json and .eslintrc
+                cwd = Path.cwd()
+                if cwd.name != "frontend" and cwd.name != "backend":
+                    if (cwd / "frontend").exists():
+                        cwd = cwd / "frontend"
+                elif cwd.name == "backend" and (cwd.parent / "frontend").exists():
+                    cwd = cwd.parent / "frontend"
+
+                try:
+                    rel_filename = Path(f["filename"]).relative_to("frontend").as_posix()
+                except ValueError:
+                    rel_filename = f["filename"]
+
                 cmd = [
                     npx_cmd,
                     "--yes",
                     "eslint",
                     "--stdin",
                     "--stdin-filename",
-                    f["filename"],
+                    rel_filename,
                     "--format",
                     "json",
                 ]
-
-                # ESLint must be run from the frontend directory to find package.json and .eslintrc
-                cwd = Path.cwd()
-                if cwd.name != "frontend" and (cwd / "frontend").exists():
-                    cwd = cwd / "frontend"
-                elif cwd.name == "backend" and (cwd.parent / "frontend").exists():
-                    cwd = cwd.parent / "frontend"
 
                 process = await asyncio.create_subprocess_exec(
                     *cmd,
@@ -54,15 +59,14 @@ class ESLintRunner(StaticAnalysisRunner):
                     stderr=asyncio.subprocess.PIPE,
                 )
 
-                stdout, stderr = await process.communicate(
-                    input=f["content"].encode("utf-8")
-                )
-
+                stdout, _ = await process.communicate(input=f["content"].encode("utf-8"))
+                
                 if stdout.strip():
                     try:
-                        results = json.loads(stdout.decode())
-                        for file_result in results:
-                            for msg in file_result.get("messages", []):
+                        file_issues = json.loads(stdout.decode())
+                        for issue in file_issues:
+                            # Restore original path
+                            for msg in issue.get("messages", []):
                                 issues.append(
                                     {
                                         "path": f["filename"].replace("\\", "/"),
@@ -79,7 +83,7 @@ class ESLintRunner(StaticAnalysisRunner):
                 elif process.returncode not in (0, 1):
                     # Only log if it failed and produced no JSON output
                     logger.warning(
-                        f"[ESLintRunner] Failed for {f['filename']} with code {process.returncode}. Stderr: {stderr.decode()}"
+                        f"[ESLintRunner] Failed for {f['filename']} with code {process.returncode}."
                     )
 
             # Run concurrently for all JS/TS files
