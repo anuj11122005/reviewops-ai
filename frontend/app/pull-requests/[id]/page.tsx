@@ -97,7 +97,7 @@ export default function PullRequestDetailPage() {
     enabled: !!prId,
   });
 
-  const { data: review, isLoading: reviewLoading } = useQuery<ReviewResult | null, Error>({
+  const { data: review } = useQuery<ReviewResult | null, Error>({
     queryKey: ["pullRequestReview", prId],
     queryFn: async () => {
       const res = await fetch(`${API_BASE}/api/pull-requests/${prId}/review`);

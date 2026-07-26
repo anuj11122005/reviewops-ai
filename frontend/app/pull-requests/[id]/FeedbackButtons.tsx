@@ -51,8 +51,8 @@ export default function FeedbackButtons({
       setStatus(accepted ? "accepted" : "rejected");
       queryClient.invalidateQueries({ queryKey: ["feedbackHistory"] });
       queryClient.invalidateQueries({ queryKey: ["feedbackStats"] });
-    } catch (err: any) {
-      setError(err.message || "Failed to submit");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to submit");
     } finally {
       setIsSubmitting(false);
     }

@@ -56,31 +56,37 @@ async def test_deployment_agent_graceful_degradation(caplog):
 @pytest.mark.asyncio
 async def test_model_gateway_text_generation_fallback_success(caplog):
     gateway = ModelGateway(hf_token="fake")
-    
+
     # Mock cache to always miss
     gateway.cache.get = AsyncMock(return_value=None)
     gateway.cache.set = AsyncMock()
-    
+
     # Create an AsyncMock for generate_text that fails on the first call, succeeds on the second
-    mock_generate = AsyncMock(side_effect=[
-        Exception("Primary model failed"),
-        "Fallback success string"
-    ])
+    mock_generate = AsyncMock(
+        side_effect=[Exception("Primary model failed"), "Fallback success string"]
+    )
     gateway.hf_provider.generate_text = mock_generate
-    
+
     # Execute without passing a model, so it uses the default list
     # Primary: together/Qwen/Qwen2.5-7B-Instruct
     # Fallback: novita/meta-llama/Meta-Llama-3.1-8B-Instruct
     result = await gateway.generate_text("Test prompt")
-    
+
     # Verify the fallback succeeded and returned the mocked string
     assert result == "Fallback success string"
     assert mock_generate.call_count == 2
-    
+
     # Verify the primary model was called and failed
-    mock_generate.assert_any_call("Test prompt", model="Qwen/Qwen2.5-7B-Instruct", provider="together")
-    
+    mock_generate.assert_any_call(
+        "Test prompt", model="Qwen/Qwen2.5-7B-Instruct", provider="together"
+    )
+
     # Verify the fallback loop correctly moved to the second model in the list
-    mock_generate.assert_any_call("Test prompt", model="meta-llama/Meta-Llama-3.1-8B-Instruct", provider="novita")
-    
-    assert "Failed to generate text from together/Qwen/Qwen2.5-7B-Instruct: Primary model failed. Trying fallback..." in caplog.text
+    mock_generate.assert_any_call(
+        "Test prompt", model="meta-llama/Meta-Llama-3.1-8B-Instruct", provider="novita"
+    )
+
+    assert (
+        "Failed to generate text from together/Qwen/Qwen2.5-7B-Instruct: Primary model failed. Trying fallback..."
+        in caplog.text
+    )

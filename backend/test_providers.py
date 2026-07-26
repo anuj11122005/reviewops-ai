@@ -1,17 +1,22 @@
 import asyncio
 import os
-from huggingface_hub import AsyncInferenceClient
+
 from dotenv import load_dotenv
+from huggingface_hub import AsyncInferenceClient
 
 load_dotenv()
+
 
 async def test_provider(provider, model):
     client = AsyncInferenceClient(provider=provider, token=os.getenv("HF_TOKEN"))
     try:
-        res = await client.chat_completion(messages=[{"role": "user", "content": "hi"}], model=model, max_tokens=10)
+        _ = await client.chat_completion(
+            messages=[{"role": "user", "content": "hi"}], model=model, max_tokens=10
+        )
         print(f"SUCCESS: {provider}/{model}")
     except Exception as e:
         print(f"FAILED: {provider}/{model} - {e}")
+
 
 async def main():
     models_to_test = [
@@ -24,6 +29,7 @@ async def main():
     ]
     for p, m in models_to_test:
         await test_provider(p, m)
+
 
 if __name__ == "__main__":
     asyncio.run(main())

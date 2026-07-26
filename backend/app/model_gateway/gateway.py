@@ -16,6 +16,7 @@ DEFAULT_TEXT_MODELS = [
     "fireworks-ai/meta-llama/Meta-Llama-3.1-8B-Instruct",
 ]
 
+
 class ModelGatewayError(Exception):
     """Raised when the gateway cannot fulfill a request."""
 
@@ -91,7 +92,9 @@ class ModelGateway:
             try:
                 # Parse the provider and model string
                 provider, model_name = m.split("/", 1)
-                text = await self.hf_provider.generate_text(prompt, model=model_name, provider=provider)
+                text = await self.hf_provider.generate_text(
+                    prompt, model=model_name, provider=provider
+                )
                 await self.cache.set(cache_key, text)
                 return text
             except Exception as e:
